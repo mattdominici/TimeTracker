@@ -1,0 +1,1440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TimeTrack — Time Tracking Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --accent:         #E44C65;
+      --accent-hover:   #cc3a52;
+      --accent-light:   #fde8ec;
+      --sidebar-bg:     #1E1433;
+      --sidebar-hover:  #2e1d4d;
+      --sidebar-active: #3d2466;
+      --sidebar-text:   #c4b8d6;
+      --sidebar-white:  #ffffff;
+      --bg:             #F4F4F7;
+      --card:           #FFFFFF;
+      --border:         #E8E8EE;
+      --text-primary:   #1A1A2E;
+      --text-secondary: #6B6B8A;
+      --text-muted:     #9999BB;
+      --success:        #27AE60;
+      --shadow-sm:      0 1px 3px rgba(0,0,0,0.07);
+      --shadow-md:      0 4px 12px rgba(0,0,0,0.10);
+      --shadow-lg:      0 10px 28px rgba(0,0,0,0.15);
+      --radius:         10px;
+      --radius-sm:      6px;
+      --ease:           0.18s ease;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, sans-serif;
+      font-size: 15px; line-height: 1.5;
+      color: var(--text-primary); background: var(--bg);
+      display: flex; height: 100vh; overflow: hidden;
+    }
+
+    /* === SIDEBAR === */
+    .sidebar {
+      width: 220px; min-width: 220px;
+      background: var(--sidebar-bg);
+      display: flex; flex-direction: column;
+      z-index: 100; overflow-y: auto;
+    }
+    .sidebar-logo {
+      display: flex; align-items: center; gap: 10px;
+      padding: 20px 20px 18px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+    .logo-mark {
+      width: 34px; height: 34px;
+      background: var(--accent); border-radius: 9px;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .logo-text { font-size: 16px; font-weight: 800; color: #fff; letter-spacing: -0.3px; }
+
+    .sidebar-nav { padding: 14px 8px; flex: 1; }
+    .nav-section-label {
+      font-size: 10px; font-weight: 700; letter-spacing: 1.2px;
+      text-transform: uppercase; color: var(--sidebar-text);
+      opacity: 0.45; padding: 10px 12px 5px;
+    }
+    .nav-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 12px; border-radius: var(--radius-sm);
+      cursor: pointer; color: var(--sidebar-text);
+      font-size: 14px; font-weight: 500;
+      transition: background var(--ease), color var(--ease);
+      margin-bottom: 2px; user-select: none;
+    }
+    .nav-item:hover  { background: var(--sidebar-hover);  color: var(--sidebar-white); }
+    .nav-item.active { background: var(--sidebar-active); color: var(--sidebar-white); }
+    .nav-item svg    { width: 17px; height: 17px; flex-shrink: 0; }
+
+    .sidebar-projects-section {
+      padding: 8px 8px 16px;
+      border-top: 1px solid rgba(255,255,255,0.06);
+    }
+    .sp-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 12px 4px;
+    }
+    .sp-label {
+      font-size: 10px; font-weight: 700; letter-spacing: 1.2px;
+      text-transform: uppercase; color: var(--sidebar-text); opacity: 0.45;
+    }
+    .sp-add {
+      background: none; border: none; cursor: pointer;
+      color: var(--sidebar-text); opacity: 0.5;
+      padding: 3px; border-radius: 4px; display: flex; align-items: center;
+      transition: opacity var(--ease);
+    }
+    .sp-add:hover { opacity: 1; }
+    .sp-add svg { width: 15px; height: 15px; }
+    .sidebar-project-item {
+      display: flex; align-items: center; gap: 8px;
+      padding: 7px 12px; border-radius: var(--radius-sm);
+      cursor: pointer; transition: background var(--ease);
+    }
+    .sidebar-project-item:hover { background: var(--sidebar-hover); }
+    .proj-dot-sm { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .proj-name-sm {
+      font-size: 13px; color: var(--sidebar-text);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    /* === MAIN === */
+    .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+    /* === TIMER BAR === */
+    .timer-bar {
+      background: var(--card); border-bottom: 1px solid var(--border);
+      padding: 14px 24px; display: flex; align-items: center; gap: 12px;
+      box-shadow: var(--shadow-sm); z-index: 50; min-height: 68px;
+    }
+    .running-dot {
+      width: 9px; height: 9px; border-radius: 50%;
+      background: var(--success); flex-shrink: 0; display: none;
+    }
+    .running-dot.active {
+      display: block;
+      animation: dotpulse 1.6s infinite;
+    }
+    @keyframes dotpulse {
+      0%,100% { opacity:1; transform:scale(1); }
+      50%      { opacity:0.4; transform:scale(0.7); }
+    }
+    .timer-desc-input {
+      flex: 1; font-size: 15px; font-family: inherit;
+      border: none; outline: none; background: transparent;
+      color: var(--text-primary);
+    }
+    .timer-desc-input::placeholder { color: var(--text-muted); }
+    .tb-divider { width: 1px; height: 30px; background: var(--border); flex-shrink: 0; }
+
+    /* Project pill */
+    .proj-pill-wrap { position: relative; }
+    .btn-proj-pill {
+      display: flex; align-items: center; gap: 7px;
+      background: none; border: 1.5px solid var(--border); border-radius: 20px;
+      padding: 6px 12px; cursor: pointer;
+      font-size: 13px; font-weight: 500; color: var(--text-secondary);
+      transition: border-color var(--ease), background var(--ease); white-space: nowrap;
+    }
+    .btn-proj-pill:hover     { border-color: var(--accent); color: var(--accent); }
+    .btn-proj-pill.pill-filled { border-color: transparent; background: var(--accent-light); color: var(--accent); }
+    .btn-proj-pill svg { width: 14px; height: 14px; }
+    .proj-dropdown {
+      position: absolute; top: calc(100% + 6px); right: 0;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); box-shadow: var(--shadow-md);
+      min-width: 200px; z-index: 300; overflow: hidden; display: none;
+    }
+    .proj-dropdown.open { display: block; }
+    .pd-header {
+      padding: 9px 14px; font-size: 11px; font-weight: 700;
+      letter-spacing: 0.5px; text-transform: uppercase;
+      color: var(--text-muted); border-bottom: 1px solid var(--border);
+    }
+    .pd-option {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 14px; cursor: pointer; font-size: 14px; color: var(--text-primary);
+      transition: background var(--ease);
+    }
+    .pd-option:hover    { background: var(--bg); }
+    .pd-option.selected { background: var(--accent-light); }
+
+    .timer-clock {
+      font-size: 22px; font-weight: 800;
+      font-variant-numeric: tabular-nums; letter-spacing: -0.5px;
+      color: var(--text-primary); min-width: 90px; text-align: right;
+    }
+    .timer-clock.ticking { color: var(--accent); }
+
+    .btn-timer-toggle {
+      width: 44px; height: 44px; border-radius: 50%; border: none;
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+      transition: transform 0.12s, background var(--ease); flex-shrink: 0;
+    }
+    .btn-timer-toggle.t-start { background: var(--accent); color: #fff; }
+    .btn-timer-toggle.t-start:hover { background: var(--accent-hover); transform: scale(1.06); }
+    .btn-timer-toggle.t-stop  { background: var(--success); color: #fff; }
+    .btn-timer-toggle.t-stop:hover  { background: #1e9650; transform: scale(1.06); }
+    .btn-timer-toggle svg { width: 20px; height: 20px; }
+
+    /* === CONTENT === */
+    .content { flex: 1; overflow-y: auto; padding: 24px; }
+    .view { display: none; }
+    .view.active { display: block; }
+
+    /* === ENTRIES === */
+    .date-group { margin-bottom: 28px; }
+    .dg-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding-bottom: 10px; border-bottom: 2px solid var(--border); margin-bottom: 6px;
+    }
+    .dg-label  { font-size: 13px; font-weight: 700; color: var(--text-secondary); }
+    .dg-total  { font-size: 13px; font-weight: 800; color: var(--text-primary); }
+
+    .entry-row {
+      display: flex; align-items: center;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 13px 16px;
+      margin-bottom: 4px; gap: 12px;
+      transition: box-shadow var(--ease);
+    }
+    .entry-row:hover { box-shadow: var(--shadow-sm); }
+    .entry-stripe { width: 4px; height: 38px; border-radius: 2px; flex-shrink: 0; }
+    .entry-body   { flex: 1; min-width: 0; }
+    .entry-desc {
+      font-size: 14px; font-weight: 600; color: var(--text-primary);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .entry-desc.no-desc { color: var(--text-muted); font-style: italic; font-weight: 400; }
+    .entry-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 11px; font-weight: 600;
+      padding: 2px 8px; border-radius: 20px; background: var(--bg); margin-top: 3px;
+    }
+    .entry-time-range { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+    .entry-duration {
+      font-size: 14px; font-weight: 800;
+      font-variant-numeric: tabular-nums; color: var(--text-primary);
+      min-width: 72px; text-align: right;
+    }
+    .entry-actions { display: flex; gap: 2px; opacity: 0; transition: opacity var(--ease); }
+    .entry-row:hover .entry-actions { opacity: 1; }
+
+    .btn-icon {
+      background: none; border: none; cursor: pointer;
+      padding: 6px; border-radius: var(--radius-sm); color: var(--text-muted);
+      display: flex; align-items: center;
+      transition: background var(--ease), color var(--ease);
+    }
+    .btn-icon:hover      { background: var(--bg);    color: var(--text-primary); }
+    .btn-icon.del:hover  { background: #fde8ec;      color: var(--accent); }
+    .btn-icon.cont:hover { background: #e6f9ee;      color: var(--success); }
+    .btn-icon svg        { width: 15px; height: 15px; }
+
+    .empty-state { text-align: center; padding: 70px 20px; color: var(--text-muted); }
+    .empty-state svg { width: 52px; height: 52px; margin: 0 auto 16px; display: block; opacity: 0.2; }
+    .empty-state h3  { font-size: 16px; color: var(--text-secondary); margin-bottom: 6px; }
+    .empty-state p   { font-size: 13px; line-height: 1.7; }
+
+    /* === REPORTS === */
+    .reports-hd {
+      display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px;
+    }
+    .reports-hd h2 { font-size: 20px; font-weight: 800; }
+    .period-tabs {
+      display: flex; background: var(--card); border: 1px solid var(--border);
+      border-radius: 8px; padding: 3px; gap: 2px;
+    }
+    .period-tab {
+      padding: 7px 16px; border-radius: 6px; font-size: 13px; font-weight: 600;
+      cursor: pointer; color: var(--text-secondary); border: none; background: none;
+      transition: background var(--ease), color var(--ease);
+    }
+    .period-tab.active { background: var(--accent); color: #fff; }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 14px; margin-bottom: 20px; }
+    .stat-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 20px;
+    }
+    .stat-label {
+      font-size: 11px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.8px; color: var(--text-muted); margin-bottom: 8px;
+    }
+    .stat-value {
+      font-size: 26px; font-weight: 900; color: var(--text-primary);
+      letter-spacing: -0.5px; font-variant-numeric: tabular-nums;
+    }
+    .stat-sub { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+
+    .charts-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 14px; margin-bottom: 14px; }
+    .chart-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 20px;
+    }
+    .chart-title { font-size: 13px; font-weight: 700; color: var(--text-secondary); margin-bottom: 16px; }
+    .chart-wrap  { position: relative; height: 220px; }
+    .donut-wrap  { position: relative; height: 190px; }
+
+    /* Breakdown list */
+    .bk-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 0; border-bottom: 1px solid var(--border);
+    }
+    .bk-item:last-child { border-bottom: none; }
+    .bk-dot      { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .bk-name     { flex: 1; font-size: 13px; color: var(--text-primary); font-weight: 500; }
+    .bk-bar-wrap { flex: 2; height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; }
+    .bk-bar      { height: 100%; border-radius: 3px; transition: width 0.5s ease; }
+    .bk-time     { font-size: 13px; font-weight: 700; color: var(--text-primary); min-width: 62px; text-align: right; font-variant-numeric: tabular-nums; }
+    .bk-pct      { font-size: 12px; color: var(--text-muted); min-width: 36px; text-align: right; }
+
+    /* === PROJECTS VIEW === */
+    .projects-hd {
+      display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px;
+    }
+    .projects-hd h2 { font-size: 20px; font-weight: 800; }
+    .btn-primary {
+      display: flex; align-items: center; gap: 7px;
+      background: var(--accent); color: #fff; border: none; border-radius: 8px;
+      padding: 9px 16px; font-size: 14px; font-weight: 700;
+      cursor: pointer; transition: background var(--ease), transform 0.1s;
+    }
+    .btn-primary:hover  { background: var(--accent-hover); }
+    .btn-primary:active { transform: scale(0.97); }
+    .btn-primary svg    { width: 16px; height: 16px; }
+
+    .projects-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px;
+    }
+    .project-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 18px;
+      display: flex; align-items: center; gap: 14px;
+      transition: box-shadow var(--ease);
+    }
+    .project-card:hover { box-shadow: var(--shadow-sm); }
+    .pc-swatch { width: 42px; height: 42px; border-radius: 11px; flex-shrink: 0; }
+    .pc-info   { flex: 1; min-width: 0; }
+    .pc-name   { font-size: 15px; font-weight: 700; color: var(--text-primary); }
+    .pc-meta   { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+    .pc-actions { display: flex; gap: 2px; opacity: 0; transition: opacity var(--ease); }
+    .project-card:hover .pc-actions { opacity: 1; }
+
+    /* === MODALS === */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(10,5,20,0.5);
+      z-index: 1000; display: none; align-items: center; justify-content: center;
+      backdrop-filter: blur(3px);
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: var(--card); border-radius: 14px; padding: 28px;
+      width: 430px; max-width: calc(100vw - 40px);
+      box-shadow: var(--shadow-lg);
+      animation: modal-pop 0.22s cubic-bezier(0.34,1.56,0.64,1);
+    }
+    @keyframes modal-pop {
+      from { opacity:0; transform: scale(0.90) translateY(12px); }
+      to   { opacity:1; transform: scale(1)   translateY(0); }
+    }
+    .modal-hd {
+      display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px;
+    }
+    .modal-title { font-size: 17px; font-weight: 800; }
+    .btn-modal-close {
+      background: none; border: none; cursor: pointer;
+      padding: 4px; color: var(--text-muted); border-radius: 6px; display: flex;
+      transition: background var(--ease);
+    }
+    .btn-modal-close:hover { background: var(--bg); }
+    .btn-modal-close svg { width: 20px; height: 20px; }
+
+    .form-group { margin-bottom: 16px; }
+    .form-label {
+      display: block; font-size: 12px; font-weight: 700;
+      letter-spacing: 0.3px; color: var(--text-secondary);
+      margin-bottom: 6px; text-transform: uppercase;
+    }
+    .form-input {
+      width: 100%; padding: 10px 12px;
+      border: 1.5px solid var(--border); border-radius: 8px;
+      font-size: 14px; font-family: inherit;
+      color: var(--text-primary); background: var(--bg);
+      transition: border-color var(--ease), background var(--ease); outline: none;
+    }
+    .form-input:focus { border-color: var(--accent); background: #fff; }
+
+    .color-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+    .color-swatch {
+      width: 28px; height: 28px; border-radius: 50%;
+      cursor: pointer; border: 3px solid transparent;
+      transition: transform 0.1s, border-color 0.1s;
+    }
+    .color-swatch:hover   { transform: scale(1.18); }
+    .color-swatch.chosen  { border-color: #fff; box-shadow: 0 0 0 2px var(--text-primary); }
+
+    .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 24px; }
+    .btn-secondary {
+      background: var(--bg); color: var(--text-secondary);
+      border: 1.5px solid var(--border); border-radius: 8px;
+      padding: 9px 16px; font-size: 14px; font-weight: 600;
+      cursor: pointer; transition: background var(--ease);
+    }
+    .btn-secondary:hover { background: var(--border); }
+
+    .edit-time-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .edit-sub-label {
+      font-size: 11px; font-weight: 600; color: var(--text-muted);
+      margin-bottom: 5px; display: block;
+    }
+
+    /* === TOAST === */
+    .toast {
+      position: fixed; bottom: 24px; right: 24px;
+      background: var(--text-primary); color: #fff;
+      padding: 12px 18px; border-radius: 10px;
+      font-size: 13px; font-weight: 600; box-shadow: var(--shadow-md);
+      z-index: 5000; transform: translateY(80px); opacity: 0;
+      transition: transform 0.28s cubic-bezier(0.34,1.56,0.64,1), opacity 0.28s;
+      pointer-events: none;
+    }
+    .toast.show { transform: translateY(0); opacity: 1; }
+
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    @media (max-width: 820px) {
+      .stats-grid  { grid-template-columns: 1fr 1fr; }
+      .charts-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 600px) {
+      .sidebar { width: 60px; min-width: 60px; }
+      .logo-text, .nav-item span, .proj-name-sm, .sp-label, .nav-section-label { display: none; }
+      .nav-item { justify-content: center; padding: 12px; }
+      .stats-grid { grid-template-columns: 1fr; }
+      .timer-bar  { padding: 12px 14px; gap: 8px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ===== SIDEBAR ===== -->
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-mark">
+      <i data-lucide="timer" style="width:18px;height:18px;color:#fff;"></i>
+    </div>
+    <span class="logo-text">TimeTrack</span>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-section-label">Track</div>
+    <div class="nav-item active" data-view="timer" onclick="TT.setView('timer')">
+      <i data-lucide="play-circle"></i><span>Timer</span>
+    </div>
+    <div class="nav-item" data-view="reports" onclick="TT.setView('reports')">
+      <i data-lucide="bar-chart-2"></i><span>Reports</span>
+    </div>
+    <div class="nav-item" data-view="projects" onclick="TT.setView('projects')">
+      <i data-lucide="layers"></i><span>Projects</span>
+    </div>
+  </nav>
+  <div class="sidebar-projects-section">
+    <div class="sp-header">
+      <span class="sp-label">Projects</span>
+      <button class="sp-add" onclick="TT.openProjectModal(null)" title="New project">
+        <i data-lucide="plus"></i>
+      </button>
+    </div>
+    <div id="sidebarProjects"></div>
+  </div>
+</aside>
+
+<!-- ===== MAIN ===== -->
+<div class="main">
+
+  <!-- TIMER BAR -->
+  <div class="timer-bar">
+    <div class="running-dot" id="runningDot"></div>
+    <input class="timer-desc-input" id="timerDesc" type="text"
+           placeholder="What are you working on?" autocomplete="off"
+           onkeydown="if(event.key==='Enter') TT.toggleTimer()">
+    <div class="tb-divider"></div>
+    <div class="proj-pill-wrap">
+      <button class="btn-proj-pill" id="btnProjPill" onclick="TT.toggleProjDropdown(event)">
+        <i data-lucide="tag" id="pillIcon"></i>
+        <span id="pillLabel">Project</span>
+      </button>
+      <div class="proj-dropdown" id="projDropdown">
+        <div class="pd-header">Select Project</div>
+        <div class="pd-option" id="pdNoProject" onclick="TT.selectTimerProject(null)">
+          <span style="width:8px;height:8px;border-radius:50%;background:var(--border);display:inline-block;flex-shrink:0;"></span>
+          <span>No Project</span>
+        </div>
+        <div id="projDropdownList"></div>
+      </div>
+    </div>
+    <div class="tb-divider"></div>
+    <div class="timer-clock" id="timerClock">0:00:00</div>
+    <button class="btn-timer-toggle t-start" id="btnTimerToggle" onclick="TT.toggleTimer()">
+      <i data-lucide="play" id="timerBtnIcon" style="margin-left:2px;"></i>
+    </button>
+  </div>
+
+  <!-- CONTENT -->
+  <div class="content">
+
+    <!-- TIMER VIEW -->
+    <div class="view active" id="view-timer">
+      <div id="entriesList"></div>
+    </div>
+
+    <!-- REPORTS VIEW -->
+    <div class="view" id="view-reports">
+      <div class="reports-hd">
+        <h2>Reports</h2>
+        <div class="period-tabs">
+          <button class="period-tab active" data-period="week"  onclick="TT.setPeriod('week')">This Week</button>
+          <button class="period-tab"        data-period="month" onclick="TT.setPeriod('month')">This Month</button>
+          <button class="period-tab"        data-period="all"   onclick="TT.setPeriod('all')">All Time</button>
+        </div>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">Total Time</div>
+          <div class="stat-value" id="statTotal">0h 0m</div>
+          <div class="stat-sub"   id="statPeriodLabel">this week</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Top Project</div>
+          <div class="stat-value" id="statTopProj" style="font-size:18px;line-height:1.3;">—</div>
+          <div class="stat-sub"   id="statTopTime"></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Entries Logged</div>
+          <div class="stat-value" id="statEntryCount">0</div>
+          <div class="stat-sub">time entries</div>
+        </div>
+      </div>
+      <div class="charts-grid">
+        <div class="chart-card">
+          <div class="chart-title" id="barChartTitle">Daily Breakdown — This Week</div>
+          <div class="chart-wrap"><canvas id="chartBar"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title">Time by Project</div>
+          <div class="donut-wrap"><canvas id="chartDonut"></canvas></div>
+        </div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Project Breakdown</div>
+        <div id="breakdownList"></div>
+      </div>
+    </div>
+
+    <!-- PROJECTS VIEW -->
+    <div class="view" id="view-projects">
+      <div class="projects-hd">
+        <h2>Projects</h2>
+        <button class="btn-primary" onclick="TT.openProjectModal(null)">
+          <i data-lucide="plus"></i> New Project
+        </button>
+      </div>
+      <div class="projects-grid" id="projectsGrid"></div>
+    </div>
+
+  </div><!-- /content -->
+</div><!-- /main -->
+
+<!-- ===== PROJECT MODAL ===== -->
+<div class="modal-overlay" id="projectModal" onclick="TT.overlayClose(event,'projectModal')">
+  <div class="modal">
+    <div class="modal-hd">
+      <span class="modal-title" id="projModalTitle">New Project</span>
+      <button class="btn-modal-close" onclick="TT.closeProjectModal()"><i data-lucide="x"></i></button>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Project Name</label>
+      <input class="form-input" id="projNameInput" type="text"
+             placeholder="e.g. Marketing Campaign"
+             onkeydown="if(event.key==='Enter') TT.saveProject()">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Color</label>
+      <div class="color-grid" id="colorGrid"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="TT.closeProjectModal()">Cancel</button>
+      <button class="btn-primary" onclick="TT.saveProject()">
+        <i data-lucide="check"></i>
+        <span id="projSaveLbl">Create Project</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== EDIT ENTRY MODAL ===== -->
+<div class="modal-overlay" id="editModal" onclick="TT.overlayClose(event,'editModal')">
+  <div class="modal">
+    <div class="modal-hd">
+      <span class="modal-title">Edit Time Entry</span>
+      <button class="btn-modal-close" onclick="TT.closeEditModal()"><i data-lucide="x"></i></button>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Description</label>
+      <input class="form-input" id="editDesc" type="text" placeholder="What did you work on?">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Project</label>
+      <select class="form-input" id="editProj"></select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Time Range</label>
+      <div class="edit-time-cols">
+        <div>
+          <span class="edit-sub-label">Start</span>
+          <input class="form-input" id="editStart" type="datetime-local">
+        </div>
+        <div>
+          <span class="edit-sub-label">End</span>
+          <input class="form-input" id="editEnd" type="datetime-local">
+        </div>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="TT.closeEditModal()">Cancel</button>
+      <button class="btn-primary" onclick="TT.saveEditEntry()">
+        <i data-lucide="check"></i> Save Changes
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- ===== SCRIPT ===== -->
+<script>
+const TT = (() => {
+  /* ---- palette ---- */
+  const COLORS = [
+    '#E44C65','#FF6B35','#FFBE0B','#06D6A0',
+    '#118AB2','#3A86FF','#8338EC','#FF006E',
+    '#FB5607','#2EC4B6','#E9C46A','#264653',
+    '#A8DADC','#457B9D','#6D6875','#B5838D'
+  ];
+
+  const SK = { projects:'tt_projects', entries:'tt_entries', active:'tt_active' };
+
+  /* ---- state ---- */
+  let state = { projects:[], entries:[], active:null };
+  let timerInterval = null;
+  let selProjId     = null;
+  let editProjId    = null;   // project id being edited in project modal
+  let editEntryId   = null;
+  let chosenColorIdx = 0;
+  let currentPeriod  = 'week';
+  let chartBarInst   = null;
+  let chartDonutInst = null;
+
+  /* ============================================================
+     PERSISTENCE
+  ============================================================ */
+  function loadData() {
+    try {
+      state.projects = JSON.parse(localStorage.getItem(SK.projects) || '[]');
+      state.entries  = JSON.parse(localStorage.getItem(SK.entries)  || '[]');
+      state.active   = JSON.parse(localStorage.getItem(SK.active)   || 'null');
+    } catch(e) { state = {projects:[],entries:[],active:null}; }
+  }
+
+  function save() {
+    localStorage.setItem(SK.projects, JSON.stringify(state.projects));
+    localStorage.setItem(SK.entries,  JSON.stringify(state.entries));
+    localStorage.setItem(SK.active,   JSON.stringify(state.active));
+  }
+
+  /* ============================================================
+     UTILS
+  ============================================================ */
+  function uid()  { return Date.now().toString(36) + Math.random().toString(36).slice(2,9); }
+  function pad(n) { return String(n).padStart(2,'0'); }
+
+  function esc(s) {
+    return String(s||'')
+      .replace(/&/g,'&').replace(/</g,'<')
+      .replace(/>/g,'>').replace(/"/g,'"');
+  }
+
+  function fmtClock(secs) {
+    const h = Math.floor(secs/3600);
+    const m = Math.floor((secs%3600)/60);
+    const s = secs%60;
+    return h+':'+pad(m)+':'+pad(s);
+  }
+
+  function fmtHM(secs) {
+    const h = Math.floor(secs/3600);
+    const m = Math.floor((secs%3600)/60);
+    if (!h && !m) return '0m';
+    if (!h) return m+'m';
+    return m ? h+'h '+m+'m' : h+'h';
+  }
+
+  function fmtRange(a, b) {
+    const f = t => new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+    return f(a)+' – '+f(b);
+  }
+
+  function isoDate(iso) { return iso ? iso.split('T')[0] : ''; }
+
+  function fmtDateLabel(dateStr) {
+    const now  = new Date(); now.setHours(12,0,0,0);
+    const yest = new Date(now); yest.setDate(yest.getDate()-1);
+    const d    = new Date(dateStr+'T12:00:00');
+    const todayStr = now.toISOString().split('T')[0];
+    const yestStr  = yest.toISOString().split('T')[0];
+    if (dateStr === todayStr) return 'Today';
+    if (dateStr === yestStr)  return 'Yesterday';
+    return d.toLocaleDateString([],{weekday:'long',month:'short',day:'numeric'});
+  }
+
+  function toLocalInput(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())
+           +'T'+pad(d.getHours())+':'+pad(d.getMinutes());
+  }
+
+  function getProj(id) { return state.projects.find(p=>p.id===id)||null; }
+
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    setTimeout(()=>el.classList.remove('show'), 2600);
+  }
+
+  /* ============================================================
+     NAVIGATION
+  ============================================================ */
+  function setView(v) {
+    document.querySelectorAll('.view').forEach(el=>el.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(el=>
+      el.classList.toggle('active', el.dataset.view===v)
+    );
+    document.getElementById('view-'+v).classList.add('active');
+    if (v==='reports')  renderReports();
+    if (v==='projects') renderProjectsView();
+  }
+
+  /* ============================================================
+     TIMER
+  ============================================================ */
+  function toggleTimer() {
+    state.active ? stopTimer() : startTimer();
+  }
+
+  function startTimer() {
+    state.active = {
+      projectId:   selProjId,
+      description: document.getElementById('timerDesc').value.trim(),
+      startTime:   new Date().toISOString()
+    };
+    save();
+    applyTimerUI();
+    timerInterval = setInterval(tickTimer, 1000);
+  }
+
+  function stopTimer() {
+    if (!state.active) return;
+    clearInterval(timerInterval); timerInterval = null;
+
+    const end = new Date().toISOString();
+    const dur = Math.round((new Date(end)-new Date(state.active.startTime))/1000);
+
+    if (dur >= 1) {
+      state.entries.unshift({
+        id:          uid(),
+        projectId:   state.active.projectId,
+        description: state.active.description,
+        startTime:   state.active.startTime,
+        endTime:     end,
+        duration:    dur
+      });
+      toast('Logged: '+fmtHM(dur));
+    }
+
+    state.active = null;
+    save();
+
+    document.getElementById('timerDesc').value = '';
+    selProjId = null;
+    applyTimerUI();
+    renderEntries();
+  }
+
+  /* Resume a logged entry (continue tracking same project/description) */
+  function continueEntry(id) {
+    const e = state.entries.find(x=>x.id===id);
+    if (!e) return;
+    if (state.active) stopTimer();
+    document.getElementById('timerDesc').value = e.description || '';
+    selProjId = e.projectId || null;
+    renderProjPill();
+    startTimer();
+    toast('Continuing: '+(e.description||'(no description)'));
+  }
+
+  function tickTimer() {
+    if (!state.active) return;
+    const secs = Math.round((Date.now()-new Date(state.active.startTime))/1000);
+    document.getElementById('timerClock').textContent = fmtClock(secs);
+  }
+
+  function applyTimerUI() {
+    const running = !!state.active;
+    const dot     = document.getElementById('runningDot');
+    const clock   = document.getElementById('timerClock');
+    const btn     = document.getElementById('btnTimerToggle');
+    const icon    = document.getElementById('timerBtnIcon');
+
+    dot.classList.toggle('active', running);
+    clock.classList.toggle('ticking', running);
+
+    if (running) {
+      btn.className  = 'btn-timer-toggle t-stop';
+      icon.setAttribute('data-lucide','square');
+      icon.style.marginLeft = '0';
+      const secs = Math.round((Date.now()-new Date(state.active.startTime))/1000);
+      clock.textContent = fmtClock(secs);
+      // restore description/project from active session
+      document.getElementById('timerDesc').value = state.active.description || '';
+      selProjId = state.active.projectId || null;
+    } else {
+      btn.className  = 'btn-timer-toggle t-start';
+      icon.setAttribute('data-lucide','play');
+      icon.style.marginLeft = '2px';
+      clock.textContent = '0:00:00';
+    }
+    renderProjPill();
+    lucide.createIcons();
+  }
+
+  /* ============================================================
+     PROJECT PILL (timer bar)
+  ============================================================ */
+  function toggleProjDropdown(e) {
+    e.stopPropagation();
+    const dd = document.getElementById('projDropdown');
+    dd.classList.toggle('open');
+    if (dd.classList.contains('open')) renderProjDropdown();
+  }
+
+  function renderProjDropdown() {
+    const list = document.getElementById('projDropdownList');
+    list.innerHTML = state.projects.map(p=>`
+      <div class="pd-option${selProjId===p.id?' selected':''}"
+           onclick="TT.selectTimerProject('${p.id}')">
+        <span style="width:8px;height:8px;border-radius:50%;background:${esc(p.color)};display:inline-block;flex-shrink:0;"></span>
+        <span>${esc(p.name)}</span>
+      </div>`).join('');
+    document.getElementById('pdNoProject').className = 'pd-option'+(selProjId===null?' selected':'');
+  }
+
+  function selectTimerProject(id) {
+    selProjId = id;
+    document.getElementById('projDropdown').classList.remove('open');
+    renderProjPill();
+    if (state.active) { state.active.projectId = id; save(); }
+  }
+
+  function renderProjPill() {
+    const pill  = document.getElementById('btnProjPill');
+    const label = document.getElementById('pillLabel');
+    const icon  = document.getElementById('pillIcon');
+    if (selProjId) {
+      const p = getProj(selProjId);
+      if (p) {
+        label.textContent = p.name;
+        pill.className    = 'btn-proj-pill pill-filled';
+        pill.style.borderColor = 'transparent';
+        pill.style.background  = p.color+'22';
+        pill.style.color       = p.color;
+        icon.style.color       = p.color;
+        return;
+      }
+    }
+    label.textContent = 'Project';
+    pill.className    = 'btn-proj-pill';
+    pill.style.borderColor = '';
+    pill.style.background  = '';
+    pill.style.color       = '';
+    icon.style.color       = '';
+  }
+
+  /* ============================================================
+     ENTRIES LIST (Timer view)
+  ============================================================ */
+  function renderEntries() {
+    const container = document.getElementById('entriesList');
+    if (!state.entries.length) {
+      container.innerHTML = `
+        <div class="empty-state">
+          <i data-lucide="clock" style="width:52px;height:52px;display:block;margin:0 auto 16px;opacity:0.18;"></i>
+          <h3>No time entries yet</h3>
+          <p>Start the timer above to begin tracking.<br>Your logged entries will appear here grouped by day.</p>
+        </div>`;
+      lucide.createIcons();
+      return;
+    }
+
+    // Group by date
+    const groups = {};
+    state.entries.forEach(e => {
+      const day = isoDate(e.startTime);
+      if (!groups[day]) groups[day] = [];
+      groups[day].push(e);
+    });
+
+    const days = Object.keys(groups).sort((a,b)=>b.localeCompare(a));
+
+    container.innerHTML = days.map(day => {
+      const dayEntries = groups[day];
+      const total = dayEntries.reduce((s,e)=>s+e.duration,0);
+      return `
+        <div class="date-group">
+          <div class="dg-header">
+            <span class="dg-label">${esc(fmtDateLabel(day))}</span>
+            <span class="dg-total">${fmtHM(total)}</span>
+          </div>
+          ${dayEntries.map(e => entryRowHTML(e)).join('')}
+        </div>`;
+    }).join('');
+
+    lucide.createIcons();
+  }
+
+  function entryRowHTML(e) {
+    const proj  = getProj(e.projectId);
+    const color = proj ? proj.color : 'var(--border)';
+    const desc  = e.description || '';
+    const badge = proj
+      ? `<span class="entry-badge" style="color:${color};"><span style="width:6px;height:6px;border-radius:50%;background:${color};display:inline-block;"></span>${esc(proj.name)}</span>`
+      : '';
+    return `
+      <div class="entry-row" id="er-${e.id}">
+        <div class="entry-stripe" style="background:${color};"></div>
+        <div class="entry-body">
+          <div class="entry-desc${!desc?' no-desc':''}">${desc ? esc(desc) : 'No description'}</div>
+          ${badge}
+        </div>
+        <div class="entry-time-range">${fmtRange(e.startTime, e.endTime)}</div>
+        <div class="entry-duration">${fmtHM(e.duration)}</div>
+        <div class="entry-actions">
+          <button class="btn-icon cont" onclick="TT.continueEntry('${e.id}')" title="Continue">
+            <i data-lucide="play"></i>
+          </button>
+          <button class="btn-icon" onclick="TT.openEditModal('${e.id}')" title="Edit">
+            <i data-lucide="pencil"></i>
+          </button>
+          <button class="btn-icon del" onclick="TT.deleteEntry('${e.id}')" title="Delete">
+            <i data-lucide="trash-2"></i>
+          </button>
+        </div>
+      </div>`;
+  }
+
+  function deleteEntry(id) {
+    state.entries = state.entries.filter(e=>e.id!==id);
+    save();
+    renderEntries();
+    toast('Entry deleted');
+  }
+
+  /* ============================================================
+     EDIT ENTRY MODAL
+  ============================================================ */
+  function openEditModal(id) {
+    const e = state.entries.find(x=>x.id===id);
+    if (!e) return;
+    editEntryId = id;
+    document.getElementById('editDesc').value  = e.description || '';
+    document.getElementById('editStart').value = toLocalInput(e.startTime);
+    document.getElementById('editEnd').value   = toLocalInput(e.endTime);
+    // build project select
+    const sel = document.getElementById('editProj');
+    sel.innerHTML = '<option value="">No Project</option>'
+      + state.projects.map(p=>`<option value="${p.id}"${e.projectId===p.id?' selected':''}>${esc(p.name)}</option>`).join('');
+    document.getElementById('editModal').classList.add('open');
+  }
+
+  function closeEditModal() {
+    document.getElementById('editModal').classList.remove('open');
+    editEntryId = null;
+  }
+
+  function saveEditEntry() {
+    const e = state.entries.find(x=>x.id===editEntryId);
+    if (!e) return;
+    const s = new Date(document.getElementById('editStart').value);
+    const en= new Date(document.getElementById('editEnd').value);
+    if (isNaN(s)||isNaN(en)||en<=s) { toast('Invalid time range'); return; }
+    e.description = document.getElementById('editDesc').value.trim();
+    e.projectId   = document.getElementById('editProj').value || null;
+    e.startTime   = s.toISOString();
+    e.endTime     = en.toISOString();
+    e.duration    = Math.round((en-s)/1000);
+    save();
+    closeEditModal();
+    renderEntries();
+    toast('Entry updated');
+  }
+
+  /* ============================================================
+     PROJECT MODAL
+  ============================================================ */
+  function openProjectModal(id) {
+    editProjId = id||null;
+    const editing = !!id;
+    document.getElementById('projModalTitle').textContent = editing ? 'Edit Project' : 'New Project';
+    document.getElementById('projSaveLbl').textContent    = editing ? 'Save Changes' : 'Create Project';
+
+    // build color swatches
+    const cg = document.getElementById('colorGrid');
+    if (editing) {
+      const p = getProj(id);
+      if (p) {
+        document.getElementById('projNameInput').value = p.name;
+        chosenColorIdx = COLORS.indexOf(p.color);
+        if (chosenColorIdx<0) chosenColorIdx=0;
+      }
+    } else {
+      document.getElementById('projNameInput').value = '';
+      chosenColorIdx = Math.floor(Math.random()*COLORS.length);
+    }
+
+    cg.innerHTML = COLORS.map((c,i)=>
+      `<div class="color-swatch${i===chosenColorIdx?' chosen':''}"
+            style="background:${c};"
+            onclick="TT.pickColor(${i})"></div>`
+    ).join('');
+
+    document.getElementById('projectModal').classList.add('open');
+    setTimeout(()=>document.getElementById('projNameInput').focus(), 60);
+  }
+
+  function closeProjectModal() {
+    document.getElementById('projectModal').classList.remove('open');
+    editProjId = null;
+  }
+
+  function pickColor(idx) {
+    chosenColorIdx = idx;
+    document.querySelectorAll('.color-swatch').forEach((el,i)=>
+      el.classList.toggle('chosen', i===idx)
+    );
+  }
+
+  function saveProject() {
+    const name = document.getElementById('projNameInput').value.trim();
+    if (!name) { toast('Enter a project name'); return; }
+    const color = COLORS[chosenColorIdx];
+
+    if (editProjId) {
+      const p = getProj(editProjId);
+      if (p) { p.name=name; p.color=color; }
+    } else {
+      state.projects.push({ id:uid(), name, color });
+    }
+    save();
+    closeProjectModal();
+    renderSidebarProjects();
+    renderProjectsView();
+    renderProjDropdown();
+    renderProjPill();
+    toast(editProjId ? 'Project updated' : 'Project created');
+  }
+
+  function deleteProject(id) {
+    state.projects = state.projects.filter(p=>p.id!==id);
+    // unlink entries
+    state.entries.forEach(e=>{ if(e.projectId===id) e.projectId=null; });
+    if (selProjId===id) { selProjId=null; renderProjPill(); }
+    save();
+    renderSidebarProjects();
+    renderProjectsView();
+    renderEntries();
+    toast('Project deleted');
+  }
+
+  function overlayClose(e, modalId) {
+    if (e.target.id===modalId)
+      document.getElementById(modalId).classList.remove('open');
+  }
+
+  /* ============================================================
+     SIDEBAR PROJECTS
+  ============================================================ */
+  function renderSidebarProjects() {
+    const el = document.getElementById('sidebarProjects');
+    if (!state.projects.length) { el.innerHTML=''; return; }
+    el.innerHTML = state.projects.map(p=>`
+      <div class="sidebar-project-item" onclick="TT.filterByProject('${p.id}')">
+        <div class="proj-dot-sm" style="background:${p.color};"></div>
+        <span class="proj-name-sm">${esc(p.name)}</span>
+      </div>`).join('');
+  }
+
+  function filterByProject(id) {
+    setView('reports');
+  }
+
+  /* ============================================================
+     PROJECTS VIEW
+  ============================================================ */
+  function renderProjectsView() {
+    const grid = document.getElementById('projectsGrid');
+    if (!state.projects.length) {
+      grid.innerHTML = `
+        <div class="empty-state" style="grid-column:1/-1;">
+          <i data-lucide="layers" style="width:52px;height:52px;display:block;margin:0 auto 16px;opacity:0.18;"></i>
+          <h3>No projects yet</h3>
+          <p>Create a project to categorize your time entries<br>and get meaningful breakdowns in Reports.</p>
+        </div>`;
+      lucide.createIcons();
+      return;
+    }
+    grid.innerHTML = state.projects.map(p => {
+      const count = state.entries.filter(e=>e.projectId===p.id).length;
+      const total = state.entries.filter(e=>e.projectId===p.id).reduce((s,e)=>s+e.duration,0);
+      return `
+        <div class="project-card">
+          <div class="pc-swatch" style="background:${p.color}22;border:2px solid ${p.color}44;display:flex;align-items:center;justify-content:center;">
+            <div style="width:18px;height:18px;border-radius:50%;background:${p.color};"></div>
+          </div>
+          <div class="pc-info">
+            <div class="pc-name">${esc(p.name)}</div>
+            <div class="pc-meta">${count} ${count===1?'entry':'entries'} &bull; ${fmtHM(total)}</div>
+          </div>
+          <div class="pc-actions">
+            <button class="btn-icon" onclick="TT.openProjectModal('${p.id}')" title="Edit">
+              <i data-lucide="pencil"></i>
+            </button>
+            <button class="btn-icon del" onclick="TT.deleteProject('${p.id}')" title="Delete">
+              <i data-lucide="trash-2"></i>
+            </button>
+          </div>
+        </div>`;
+    }).join('');
+    lucide.createIcons();
+  }
+
+  /* ============================================================
+     REPORTS
+  ============================================================ */
+  function setPeriod(p) {
+    currentPeriod = p;
+    document.querySelectorAll('.period-tab').forEach(el=>
+      el.classList.toggle('active', el.dataset.period===p)
+    );
+    renderReports();
+  }
+
+  function getFilteredEntries() {
+    const now   = new Date();
+    const today = new Date(now); today.setHours(23,59,59,999);
+
+    if (currentPeriod==='week') {
+      const start = new Date(now);
+      start.setDate(now.getDate() - now.getDay());
+      start.setHours(0,0,0,0);
+      return state.entries.filter(e => {
+        const d = new Date(e.startTime);
+        return d >= start && d <= today;
+      });
+    }
+    if (currentPeriod==='month') {
+      const start = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+      return state.entries.filter(e => {
+        const d = new Date(e.startTime);
+        return d >= start && d <= today;
+      });
+    }
+    return [...state.entries];
+  }
+
+  function renderReports() {
+    const entries = getFilteredEntries();
+    const total   = entries.reduce((s,e)=>s+e.duration, 0);
+
+    document.getElementById('statTotal').textContent      = fmtHM(total);
+    document.getElementById('statEntryCount').textContent = entries.length;
+    document.getElementById('statPeriodLabel').textContent =
+      currentPeriod==='week'  ? 'this week'  :
+      currentPeriod==='month' ? 'this month' : 'all time';
+
+    // top project
+    const byProj = {};
+    entries.forEach(e=>{
+      const key = e.projectId||'__none';
+      byProj[key] = (byProj[key]||0)+e.duration;
+    });
+    const topKey  = Object.keys(byProj).sort((a,b)=>byProj[b]-byProj[a])[0];
+    const topProj = topKey && topKey!=='__none' ? getProj(topKey) : null;
+    document.getElementById('statTopProj').textContent = topProj ? topProj.name : '—';
+    document.getElementById('statTopTime').textContent = topKey ? fmtHM(byProj[topKey]) : '';
+
+    renderBarChart(entries);
+    renderDonutChart(entries);
+    renderBreakdown(entries);
+  }
+
+  /* Daily bar chart */
+  function renderBarChart(entries) {
+    const labels = [];
+    const data   = [];
+    const colors = [];
+
+    if (currentPeriod==='week') {
+      document.getElementById('barChartTitle').textContent = 'Daily Breakdown — This Week';
+      const now   = new Date();
+      const start = new Date(now);
+      start.setDate(now.getDate()-now.getDay());
+      start.setHours(0,0,0,0);
+      const days  = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+      for (let i=0;i<7;i++) {
+        const d = new Date(start); d.setDate(start.getDate()+i);
+        const ds= d.toISOString().split('T')[0];
+        const secs = entries.filter(e=>isoDate(e.startTime)===ds).reduce((s,e)=>s+e.duration,0);
+        labels.push(days[i]);
+        data.push(+(secs/3600).toFixed(2));
+        colors.push(d.toDateString()===now.toDateString() ? '#E44C65' : '#8338EC66');
+      }
+    } else if (currentPeriod==='month') {
+      document.getElementById('barChartTitle').textContent = 'Daily Breakdown — This Month';
+      const now  = new Date();
+      const days = new Date(now.getFullYear(), now.getMonth()+1, 0).getDate();
+      for (let i=1;i<=days;i++) {
+        const ds = now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(i);
+        const secs= entries.filter(e=>isoDate(e.startTime)===ds).reduce((s,e)=>s+e.duration,0);
+        labels.push(i);
+        data.push(+(secs/3600).toFixed(2));
+        colors.push(i===now.getDate() ? '#E44C65' : '#8338EC66');
+      }
+    } else {
+      document.getElementById('barChartTitle').textContent = 'Daily Breakdown — All Time';
+      const dayMap = {};
+      entries.forEach(e=>{ const ds=isoDate(e.startTime); dayMap[ds]=(dayMap[ds]||0)+e.duration; });
+      const sortedDays = Object.keys(dayMap).sort();
+      sortedDays.forEach(ds=>{
+        labels.push(ds.slice(5));
+        data.push(+(dayMap[ds]/3600).toFixed(2));
+        colors.push('#8338EC66');
+      });
+    }
+
+    if (chartBarInst) { chartBarInst.destroy(); chartBarInst=null; }
+    const ctx = document.getElementById('chartBar').getContext('2d');
+    chartBarInst = new Chart(ctx, {
+      type: 'bar',
+      data: { labels, datasets:[{
+        data, backgroundColor: colors,
+        borderRadius: 5, borderSkipped: false,
+        hoverBackgroundColor: colors.map(()=>'#E44C65')
+      }]},
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend:{display:false}, tooltip:{
+          callbacks:{ label: ctx => ' '+ctx.parsed.y.toFixed(2)+'h' }
+        }},
+        scales: {
+          x: { grid:{display:false}, ticks:{font:{size:11},color:'#9999BB'} },
+          y: { grid:{color:'#F0F0F5'}, ticks:{font:{size:11},color:'#9999BB',
+               callback: v => v+'h'}, beginAtZero:true }
+        }
+      }
+    });
+  }
+
+  /* Donut chart by project */
+  function renderDonutChart(entries) {
+    if (chartDonutInst) { chartDonutInst.destroy(); chartDonutInst=null; }
+
+    const byProj = {};
+    entries.forEach(e=>{
+      const key = e.projectId||'__none';
+      byProj[key] = (byProj[key]||0)+e.duration;
+    });
+
+    if (!Object.keys(byProj).length) {
+      const ctx = document.getElementById('chartDonut').getContext('2d');
+      chartDonutInst = new Chart(ctx, {
+        type:'doughnut',
+        data:{labels:['No Data'],datasets:[{data:[1],backgroundColor:['#E8E8EE'],borderWidth:0}]},
+        options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{enabled:false}},
+          cutout:'72%'}
+      });
+      return;
+    }
+
+    const labels=[]; const data=[]; const bgColors=[];
+    Object.keys(byProj).forEach(k=>{
+      const p = k!=='__none' ? getProj(k) : null;
+      labels.push(p ? p.name : 'No Project');
+      data.push(+(byProj[k]/3600).toFixed(2));
+      bgColors.push(p ? p.color : '#CCCCDD');
+    });
+
+    const ctx = document.getElementById('chartDonut').getContext('2d');
+    chartDonutInst = new Chart(ctx, {
+      type:'doughnut',
+      data:{labels, datasets:[{data, backgroundColor:bgColors, borderWidth:2, borderColor:'#fff', hoverOffset:6}]},
+      options:{
+        responsive:true, maintainAspectRatio:false, cutout:'72%',
+        plugins:{
+          legend:{position:'bottom',labels:{font:{size:11},color:'#6B6B8A',boxWidth:10,padding:14}},
+          tooltip:{callbacks:{label:ctx=>' '+ctx.label+': '+ctx.parsed.toFixed(2)+'h'}}
+        }
+      }
+    });
+  }
+
+  /* Breakdown list */
+  function renderBreakdown(entries) {
+    const list = document.getElementById('breakdownList');
+    const total= entries.reduce((s,e)=>s+e.duration,0);
+
+    const byProj = {};
+    entries.forEach(e=>{
+      const key = e.projectId||'__none';
+      byProj[key] = (byProj[key]||0)+e.duration;
+    });
+
+    const sorted = Object.keys(byProj).sort((a,b)=>byProj[b]-byProj[a]);
+
+    if (!sorted.length) {
+      list.innerHTML = '<div style="color:var(--text-muted);font-size:13px;padding:12px 0;">No data for this period.</div>';
+      return;
+    }
+
+    list.innerHTML = sorted.map(k=>{
+      const p    = k!=='__none' ? getProj(k) : null;
+      const dur  = byProj[k];
+      const pct  = total>0 ? Math.round(dur/total*100) : 0;
+      const clr  = p ? p.color : '#CCCCDD';
+      const name = p ? p.name  : 'No Project';
+      return `
+        <div class="bk-item">
+          <div class="bk-dot"  style="background:${clr};"></div>
+          <div class="bk-name">${esc(name)}</div>
+          <div class="bk-bar-wrap">
+            <div class="bk-bar" style="width:${pct}%;background:${clr};"></div>
+          </div>
+          <div class="bk-time">${fmtHM(dur)}</div>
+          <div class="bk-pct">${pct}%</div>
+        </div>`;
+    }).join('');
+  }
+
+  /* ============================================================
+     SEED DATA (first visit only)
+  ============================================================ */
+  function seedDemoData() {
+    if (state.projects.length || state.entries.length) return;
+
+    const projects = [
+      { id:'p1', name:'Marketing Strategy',   color:'#E44C65' },
+      { id:'p2', name:'Client Deliverables',  color:'#3A86FF' },
+      { id:'p3', name:'Internal Operations',  color:'#06D6A0' },
+      { id:'p4', name:'Research & Insights',  color:'#FFBE0B' }
+    ];
+    state.projects = projects;
+
+    // Seed a week of entries
+    const now   = new Date();
+    const seeds = [
+      { proj:'p1', desc:'Brand voice guidelines review',       daysAgo:0, h:9,  m:0,  dur:5400 },
+      { proj:'p2', desc:'Q2 campaign deck — slide build',      daysAgo:0, h:10, m:30, dur:7200 },
+      { proj:'p3', desc:'Weekly team sync',                    daysAgo:0, h:13, m:0,  dur:3600 },
+      { proj:'p1', desc:'Social content calendar planning',    daysAgo:1, h:9,  m:0,  dur:5400 },
+      { proj:'p4', desc:'Competitive landscape analysis',      daysAgo:1, h:11, m:0,  dur:9000 },
+      { proj:'p2', desc:'Client presentation rehearsal',       daysAgo:1, h:14, m:0,  dur:3600 },
+      { proj:'p3', desc:'Budget reconciliation',               daysAgo:2, h:9,  m:30, dur:5400 },
+      { proj:'p4', desc:'Customer journey workshop prep',      daysAgo:2, h:11, m:0,  dur:7200 },
+      { proj:'p1', desc:'Email campaign copy review',          daysAgo:3, h:10, m:0,  dur:3600 },
+      { proj:'p2', desc:'MassMutual brand audit deck',         daysAgo:3, h:13, m:0,  dur:9000 },
+      { proj:'p4', desc:'NPS data deep-dive',                  daysAgo:4, h:9,  m:0,  dur:10800 },
+      { proj:'p1', desc:'Paid media performance review',       daysAgo:4, h:13, m:0,  dur:5400 },
+      { proj:'p3', desc:'Vendor contract review',              daysAgo:5, h:10, m:0,  dur:3600 },
+      { proj:'p2', desc:'Sales enablement materials',          daysAgo:5, h:14, m:0,  dur:7200 }
+    ];
+
+    state.entries = seeds.map((s,i)=>{
+      const start = new Date(now);
+      start.setDate(now.getDate()-s.daysAgo);
+      start.setHours(s.h, s.m, 0, 0);
+      const end = new Date(start); end.setSeconds(end.getSeconds()+s.dur);
+      return { id:'e'+i, projectId:s.proj, description:s.desc,
+               startTime:start.toISOString(), endTime:end.toISOString(), duration:s.dur };
+    });
+
+    save();
+  }
+
+  /* ============================================================
+     CLOSE DROPDOWNS ON OUTSIDE CLICK
+  ============================================================ */
+  document.addEventListener('click', e => {
+    const dd = document.getElementById('projDropdown');
+    if (!e.target.closest('.proj-pill-wrap')) dd.classList.remove('open');
+  });
+
+  /* ============================================================
+     INIT
+  ============================================================ */
+  function init() {
+    loadData();
+    seedDemoData();
+    renderSidebarProjects();
+    renderEntries();
+    renderProjDropdown();
+    lucide.createIcons();
+
+    // resume active timer if page was refreshed mid-session
+    if (state.active) {
+      applyTimerUI();
+      timerInterval = setInterval(tickTimer, 1000);
+    }
+  }
+
+  /* public API */
+  return {
+    setView, toggleTimer, startTimer, stopTimer,
+    continueEntry, deleteEntry,
+    openEditModal, closeEditModal, saveEditEntry,
+    openProjectModal, closeProjectModal, saveProject, deleteProject, pickColor,
+    toggleProjDropdown, selectTimerProject,
+    filterByProject, setPeriod,
+    overlayClose,
+    init
+  };
+})();
+
+document.addEventListener('DOMContentLoaded', TT.init);
+</script>
+
+</body>
+</html>
